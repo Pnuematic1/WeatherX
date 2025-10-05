@@ -1,0 +1,1342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NASA Weather Probability</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Leaflet CSS and JS for interactive map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Chart.js for weather trends -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Use the Inter font family */
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.3s ease, color 0.3s ease;
+            position: relative;
+            overflow-x: hidden;
+        }
+        
+        /* Interactive Background */
+        .interactive-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 25%, #334155 50%, #1e293b 75%, #0f172a 100%);
+            background-size: 400% 400%;
+            animation: gradientShift 15s ease infinite;
+        }
+        
+        .interactive-bg::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 20% 80%, rgba(59, 130, 246, 0.1) 0%, transparent 50%),
+                        radial-gradient(circle at 80% 20%, rgba(147, 51, 234, 0.1) 0%, transparent 50%),
+                        radial-gradient(circle at 40% 40%, rgba(16, 185, 129, 0.1) 0%, transparent 50%);
+            animation: backgroundPulse 8s ease-in-out infinite;
+        }
+        
+        .interactive-bg::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                radial-gradient(circle at 25% 25%, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                radial-gradient(circle at 75% 75%, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 50px 50px, 80px 80px;
+            animation: starField 20s linear infinite;
+        }
+        
+        
+        /* Weather Prediction Icons Background */
+        .weather-icon-bg {
+            position: absolute;
+            opacity: 0.04;
+            font-size: 2rem;
+            animation: weatherFloat 12s ease-in-out infinite;
+            pointer-events: none;
+        }
+        
+        .weather-icon-bg:nth-child(1) { top: 10%; left: 15%; animation-delay: 0s; }
+        .weather-icon-bg:nth-child(2) { top: 20%; right: 20%; animation-delay: 2s; }
+        .weather-icon-bg:nth-child(3) { bottom: 30%; left: 10%; animation-delay: 4s; }
+        .weather-icon-bg:nth-child(4) { bottom: 20%; right: 15%; animation-delay: 6s; }
+        .weather-icon-bg:nth-child(5) { top: 50%; left: 5%; animation-delay: 8s; }
+        .weather-icon-bg:nth-child(6) { top: 60%; right: 5%; animation-delay: 10s; }
+        
+        
+        /* Probability Bars Background */
+        .probability-bar-bg {
+            position: absolute;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, rgba(59, 130, 246, 0.3), transparent);
+            animation: probabilityFlow 8s ease-in-out infinite;
+            pointer-events: none;
+        }
+        
+        .probability-bar-bg:nth-child(1) { top: 20%; left: 0%; width: 30%; animation-delay: 0s; }
+        .probability-bar-bg:nth-child(2) { top: 40%; right: 0%; width: 25%; animation-delay: 2s; }
+        .probability-bar-bg:nth-child(3) { top: 60%; left: 0%; width: 35%; animation-delay: 4s; }
+        .probability-bar-bg:nth-child(4) { top: 80%; right: 0%; width: 20%; animation-delay: 6s; }
+        
+        /* Animations */
+        @keyframes gradientShift {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+        
+        @keyframes backgroundPulse {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 0.6; }
+        }
+        
+        @keyframes starField {
+            0% { transform: translateY(0px); }
+            100% { transform: translateY(-100px); }
+        }
+        
+        
+        @keyframes weatherFloat {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            25% { transform: translateY(-10px) rotate(90deg); }
+            50% { transform: translateY(-20px) rotate(180deg); }
+            75% { transform: translateY(-10px) rotate(270deg); }
+        }
+        
+        
+        @keyframes probabilityFlow {
+            0% { 
+                transform: translateX(-100%); 
+                opacity: 0; 
+            }
+            50% { 
+                opacity: 1; 
+            }
+            100% { 
+                transform: translateX(100%); 
+                opacity: 0; 
+            }
+        }
+        
+        /* Light theme background */
+        .light-theme .interactive-bg {
+            background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 25%, #cbd5e1 50%, #e2e8f0 75%, #f8fafc 100%);
+            background-size: 400% 400%;
+        }
+        
+        .light-theme .interactive-bg::before {
+            background: radial-gradient(circle at 20% 80%, rgba(59, 130, 246, 0.05) 0%, transparent 50%),
+                        radial-gradient(circle at 80% 20%, rgba(147, 51, 234, 0.05) 0%, transparent 50%),
+                        radial-gradient(circle at 40% 40%, rgba(16, 185, 129, 0.05) 0%, transparent 50%);
+        }
+        
+        .light-theme .interactive-bg::after {
+            background-image: 
+                radial-gradient(circle at 25% 25%, rgba(0, 0, 0, 0.05) 1px, transparent 1px),
+                radial-gradient(circle at 75% 75%, rgba(0, 0, 0, 0.05) 1px, transparent 1px);
+        }
+        
+        .light-theme .particle {
+            background: rgba(0, 0, 0, 0.1);
+        }
+        
+        /* Mouse-following particles */
+        .mouse-particle {
+            position: fixed;
+            width: 4px;
+            height: 4px;
+            background: rgba(59, 130, 246, 0.6);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 1;
+            animation: mouseParticle 1s ease-out forwards;
+        }
+        
+        @keyframes mouseParticle {
+            0% {
+                opacity: 1;
+                transform: scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: scale(0);
+            }
+        }
+        
+        /* Enhanced card hover effects */
+        .interactive-card {
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+        
+        .interactive-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+        }
+        
+        
+        /* Light theme */
+        .light-theme {
+            background-color: #f8fafc !important;
+            color: #1e293b !important;
+        }
+        
+        .light-theme .bg-gray-900 {
+            background-color: #f8fafc !important;
+        }
+        
+        .light-theme .bg-gray-800 {
+            background-color: #ffffff !important;
+            border: 1px solid #e2e8f0 !important;
+        }
+        
+        .light-theme .bg-gray-700 {
+            background-color: #f1f5f9 !important;
+            border: 1px solid #e2e8f0 !important;
+        }
+        
+        .light-theme .text-gray-400 {
+            color: #64748b !important;
+        }
+        
+        .light-theme .text-gray-300 {
+            color: #475569 !important;
+        }
+        
+        .light-theme .text-gray-200 {
+            color: #334155 !important;
+        }
+        
+        .light-theme .text-white {
+            color: #1e293b !important;
+        }
+        
+        .light-theme .border-gray-600 {
+            border-color: #cbd5e1 !important;
+        }
+        
+        .light-theme .border-gray-700 {
+            border-color: #cbd5e1 !important;
+        }
+        
+        .light-theme .bg-gray-600 {
+            background-color: #e2e8f0 !important;
+        }
+        
+        .light-theme .search-results {
+            background: #ffffff !important;
+            border-color: #e2e8f0 !important;
+        }
+        
+        .light-theme .search-result-item:hover {
+            background: #f1f5f9 !important;
+        }
+        
+        .light-theme .leaflet-popup-content-wrapper {
+            background-color: #ffffff !important;
+            color: #1e293b !important;
+        }
+        
+        .light-theme .leaflet-popup-tip {
+            background-color: #ffffff !important;
+        }
+        
+        .light-theme #error-message {
+            background-color: #fef2f2 !important;
+            border-color: #fecaca !important;
+            color: #dc2626 !important;
+        }
+        
+        .light-theme #error-message .text-red-400 {
+            color: #dc2626 !important;
+        }
+        
+        /* Error state styling */
+        .error-field {
+            border-color: #ef4444 !important;
+            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1) !important;
+        }
+        
+        .light-theme .error-field {
+            border-color: #dc2626 !important;
+            box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1) !important;
+        }
+        /* Enhanced loading animations */
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        @keyframes bounce {
+            0%, 20%, 53%, 80%, 100% { transform: translate3d(0,0,0); }
+            40%, 43% { transform: translate3d(0, -8px, 0); }
+            70% { transform: translate3d(0, -4px, 0); }
+            90% { transform: translate3d(0, -2px, 0); }
+        }
+        
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translate3d(0, 30px, 0);
+            }
+            to {
+                opacity: 1;
+                transform: translate3d(0, 0, 0);
+            }
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+        
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        
+        .loading-skeleton {
+            background: linear-gradient(90deg, #374151 25%, #4b5563 50%, #374151 75%);
+            background-size: 200% 100%;
+            animation: loading 1.5s infinite;
+        }
+        
+        @keyframes loading {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+        
+        .fade-in-up {
+            animation: fadeInUp 0.6s ease-out;
+        }
+        
+        .slide-in {
+            animation: slideIn 0.4s ease-out;
+        }
+        
+        .bounce-in {
+            animation: bounce 0.6s ease-out;
+        }
+        /* Map styling */
+        #map {
+            height: 400px;
+            width: 100%;
+            border-radius: 4px;
+            border: 2px solid #374151;
+        }
+        .leaflet-popup-content-wrapper {
+            background-color: #1f2937;
+            color: white;
+            border-radius: 8px;
+        }
+        .leaflet-popup-tip {
+            background-color: #1f2937;
+        }
+        .search-container {
+            position: relative;
+        }
+        .search-results {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: #374151;
+            border: 1px solid #4b5563;
+            border-radius: 4px;
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 1000;
+            display: none;
+        }
+        .search-result-item {
+            padding: 12px;
+            cursor: pointer;
+            border-bottom: 1px solid #4b5563;
+        }
+        .search-result-item:hover {
+            background: #4b5563;
+        }
+        .search-result-item:last-child {
+            border-bottom: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white antialiased">
+
+    <!-- Interactive Background -->
+    <div class="interactive-bg">
+        
+        <div class="weather-icon-bg">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+            </svg>
+        </div>
+        <div class="weather-icon-bg">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+            </svg>
+        </div>
+        <div class="weather-icon-bg">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path>
+            </svg>
+        </div>
+        <div class="weather-icon-bg">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4V2a1 1 0 011-1h8a1 1 0 011 1v2m-9 0h10m-10 0a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V6a2 2 0 00-2-2M9 4h6"></path>
+            </svg>
+        </div>
+        <div class="weather-icon-bg">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"></path>
+            </svg>
+        </div>
+        <div class="weather-icon-bg">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+            </svg>
+        </div>
+        
+        <!-- Probability Flow Bars -->
+        <div class="probability-bar-bg"></div>
+        <div class="probability-bar-bg"></div>
+        <div class="probability-bar-bg"></div>
+        <div class="probability-bar-bg"></div>
+    </div>
+
+    <!-- Main container -->
+    <div class="container mx-auto max-w-4xl px-4 py-8">
+
+        <!-- Header -->
+        <header class="text-center mb-10 relative">
+            <!-- Theme Toggle Button -->
+            <button id="theme-toggle" class="absolute top-0 right-0 bg-gray-800 hover:bg-gray-700 text-white p-3 rounded transition duration-300 ease-in-out shadow-lg">
+                <svg id="sun-icon" class="w-6 h-6 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                </svg>
+                <svg id="moon-icon" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+                </svg>
+            </button>
+            
+            <h1 class="text-4xl md:text-5xl font-bold mb-2 bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-transparent">Weather Probability Forecaster</h1>
+            <p class="text-lg text-gray-400">Using NASA Earth Observation Data</p>
+        </header>
+
+        <!-- Query Form -->
+        <form id="weather-form" class="bg-gray-800 rounded-lg shadow-2xl p-8 mb-8 border border-gray-700 interactive-card">
+            <!-- Error Message Container -->
+            <div id="error-message" class="hidden mb-6 p-4 bg-red-900 border border-red-700 rounded text-red-200">
+                <div class="flex items-center">
+                    <svg class="w-5 h-5 mr-3 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    <span id="error-text">Please fill in all required fields.</span>
+                </div>
+            </div>
+            
+            <!-- Location Selection Section -->
+            <div class="mb-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-200 flex items-center">
+                    <div class="w-6 h-6 bg-blue-500 rounded-full mr-3 flex items-center justify-center">
+                        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        </svg>
+                    </div>
+                    Location Selection
+                </h3>
+                
+                <!-- Geolocation Button -->
+                <div class="mb-6">
+                    <button type="button" id="use-my-location" class="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white py-3 px-4 rounded transition duration-200 transform hover:scale-105 flex items-center justify-center shadow-lg">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        </svg>
+                        Use My Current Location
+                    </button>
+                </div>
+
+                <!-- City Search -->
+                <div class="mb-6">
+                    <label for="city_search" class="block text-sm font-medium text-gray-300 mb-3">Or Search by City Name</label>
+                    <div class="search-container">
+                        <input type="text" id="city_search" class="w-full bg-gray-700 border border-gray-600 rounded py-3 px-4 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200" placeholder="e.g., New York, London, Tokyo">
+                        <div id="search_results" class="search-results"></div>
+                    </div>
+                </div>
+
+                <!-- Interactive Map -->
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-300 mb-2">
+                        Click on the map to select coordinates
+                        <span class="tooltip-trigger ml-1 cursor-help text-blue-400 hover:text-blue-300" title="Click anywhere on the world map to set your exact location coordinates. The map will automatically zoom to your selection.">ℹ️</span>
+                    </label>
+                    <div id="map" class="relative">
+                        <div class="absolute top-2 right-2 bg-black bg-opacity-50 text-white text-xs px-2 py-1 rounded z-10">
+                            🌍 Interactive Map
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-400 mt-2">💡 Click anywhere on the map to set your location coordinates</p>
+                </div>
+
+                <!-- Coordinate Display -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                    <div>
+                        <label for="latitude" class="block text-sm font-medium text-gray-300 mb-2">Latitude</label>
+                        <input type="number" step="any" id="latitude" name="latitude" required class="w-full bg-gray-700 border border-gray-600 rounded py-3 px-4 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200" placeholder="e.g., 40.7128">
+                    </div>
+                    <div>
+                        <label for="longitude" class="block text-sm font-medium text-gray-300 mb-2">Longitude</label>
+                        <input type="number" step="any" id="longitude" name="longitude" required class="w-full bg-gray-700 border border-gray-600 rounded py-3 px-4 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200" placeholder="e.g., -74.0060">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Date and Time Selection -->
+            <div class="mb-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-200 flex items-center">
+                    <div class="w-6 h-6 bg-purple-500 rounded-full mr-3 flex items-center justify-center">
+                        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                        </svg>
+                    </div>
+                    Date Selection
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <!-- Month -->
+                    <div>
+                        <label for="month" class="block text-sm font-medium text-gray-300 mb-2 flex items-center">
+                            Month
+                            <span class="ml-2 text-xs text-blue-400 bg-blue-900 px-2 py-1 rounded">Auto-filled</span>
+                        </label>
+                        <input type="number" id="month" name="month" min="1" max="12" required class="w-full bg-gray-700 border border-gray-600 rounded py-3 px-4 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200" placeholder="1-12">
+                    </div>
+                    <!-- Day -->
+                    <div>
+                        <label for="day" class="block text-sm font-medium text-gray-300 mb-2 flex items-center">
+                            Day
+                            <span class="ml-2 text-xs text-blue-400 bg-blue-900 px-2 py-1 rounded">Auto-filled</span>
+                        </label>
+                        <input type="number" id="day" name="day" min="1" max="31" required class="w-full bg-gray-700 border border-gray-600 rounded py-3 px-4 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200" placeholder="1-31">
+                    </div>
+                    <!-- Start Year -->
+                    <div>
+                        <label for="start_year" class="block text-sm font-medium text-gray-300 mb-2">Start Year (Optional)</label>
+                        <input type="number" id="start_year" name="start_year" min="2000" max="2024" class="w-full bg-gray-700 border border-gray-600 rounded py-3 px-4 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200" placeholder="e.g., 2015">
+                    </div>
+                    <!-- End Year -->
+                    <div>
+                        <label for="end_year" class="block text-sm font-medium text-gray-300 mb-2">End Year (Optional)</label>
+                        <input type="number" id="end_year" name="end_year" min="2000" max="2024" class="w-full bg-gray-700 border border-gray-600 rounded py-3 px-4 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200" placeholder="e.g., 2024">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Location Name -->
+            <div class="mb-8">
+                <label for="location_name" class="block text-sm font-medium text-gray-300 mb-2">Location Name (Optional)</label>
+                <input type="text" id="location_name" name="location_name" class="w-full bg-gray-700 border border-gray-600 rounded py-3 px-4 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200" placeholder="e.g., New York">
+            </div>
+             <button type="submit" id="fetchDataBtn" class="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-bold py-4 px-6 rounded transition duration-300 ease-in-out flex items-center justify-center shadow-lg hover:shadow-xl transform hover:scale-105">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-3" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd" /></svg>
+                Get Weather Probability
+            </button>
+        </form>
+
+        <!-- Data Display Area -->
+        <main id="data-container" class="bg-gray-800 rounded-lg shadow-2xl p-8 min-h-[400px] flex items-center justify-center border border-gray-700">
+            <div id="placeholder" class="text-center text-gray-400">
+                <div class="mb-4">
+                    <svg class="w-16 h-16 mx-auto text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path>
+                    </svg>
+                </div>
+                <p class="text-lg">Weather probability results will appear here.</p>
+                <p class="text-sm mt-2">Select a location and date to get started</p>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const weatherForm = document.getElementById('weather-form');
+        const dataContainer = document.getElementById('data-container');
+        let lastQueryParams = null; // Store the last successful query parameters
+        
+        // Map and geocoding variables
+        let map;
+        let searchTimeout;
+
+        weatherForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            // Hide any existing error messages
+            hideErrorMessage();
+            
+            // Validate required fields
+            if (!validateForm()) {
+                return;
+            }
+            
+            const formData = new FormData(weatherForm);
+            const params = new URLSearchParams();
+
+            // Build query parameters from form data
+            for (const [key, value] of formData.entries()) {
+                if (value) { // only add params if they have a value
+                    params.append(key, value);
+                }
+            }
+            
+            // Store the params for the export function
+            lastQueryParams = params;
+
+            const apiUrl = `http://localhost:5000/weather/query?${params.toString()}`;
+            console.log('Querying API:', apiUrl);
+
+            // Show enhanced loading state
+            dataContainer.innerHTML = `
+                <div class="flex flex-col items-center justify-center text-gray-400 fade-in-up">
+                    <div class="relative mb-6">
+                        <div class="spinner mb-4"></div>
+                        <div class="absolute -top-2 -right-2 w-3 h-3 bg-blue-500 rounded-full animate-pulse"></div>
+                    </div>
+                    <div class="text-center">
+                        <h3 class="text-lg font-semibold mb-2 text-gray-300 flex items-center justify-center">
+                            <div class="w-6 h-6 bg-blue-500 rounded-full mr-3 flex items-center justify-center">
+                                <svg class="w-4 h-4 text-white animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                                </svg>
+                            </div>
+                            Analyzing Weather Data
+                        </h3>
+                        <p class="mb-4">Fetching historical weather data from NASA...</p>
+                        <div class="w-64 bg-gray-700 rounded-full h-2 mb-2">
+                            <div class="loading-skeleton h-2 rounded-full"></div>
+                        </div>
+                        <p class="text-sm text-gray-500">This may take a few moments...</p>
+                    </div>
+                </div>
+            `;
+
+            try {
+                const response = await fetch(apiUrl);
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({ detail: 'Unknown error occurred. Is the backend server running?' }));
+                    throw new Error(`HTTP error! Status: ${response.status}. Message: ${errorData.detail}`);
+                }
+                const data = await response.json();
+                console.log('Data received:', data);
+                displayWeatherData(data);
+
+            } catch (error) {
+                console.error('Failed to fetch data:', error);
+                dataContainer.innerHTML = `
+                    <div class="text-center text-red-400">
+                        <h3 class="font-bold text-lg mb-2">Error Fetching Data</h3>
+                        <p class="text-sm mt-2 text-gray-500">${error.message}</p>
+                        <p class="text-sm mt-1 text-gray-500">Please check that your backend is running and the API URL is correct.</p>
+                    </div>
+                `;
+            }
+        });
+        
+        function displayWeatherData(data) {
+            if (!data || !data.results) {
+                 dataContainer.innerHTML = `<p class="text-gray-500">No results found or invalid data format.</p>`;
+                 return;
+            }
+
+            const { query_info, results } = data;
+            const { monthly_probabilities, summary_text } = results;
+            
+            // Debug logging
+            console.log('Full data structure:', data);
+            console.log('Monthly probabilities:', monthly_probabilities);
+
+            const conditionData = {
+                very_hot: { 
+                    color: 'bg-red-500', 
+                    icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                    </svg>`, 
+                    description: 'Very Hot (>35°C)',
+                    risk: 'High'
+                },
+                very_cold: { 
+                    color: 'bg-blue-500', 
+                    icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+                    </svg>`, 
+                    description: 'Very Cold (<10°C)',
+                    risk: 'Medium'
+                },
+                very_wet: { 
+                    color: 'bg-cyan-500', 
+                    icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path>
+                    </svg>`, 
+                    description: 'Very Wet (>10mm rain)',
+                    risk: 'Medium'
+                },
+                very_windy: { 
+                    color: 'bg-green-500', 
+                    icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4V2a1 1 0 011-1h8a1 1 0 011 1v2m-9 0h10m-10 0a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V6a2 2 0 00-2-2M9 4h6"></path>
+                    </svg>`, 
+                    description: 'Very Windy (>10 m/s)',
+                    risk: 'Low'
+                },
+                very_uncomfortable: { 
+                    color: 'bg-yellow-500', 
+                    icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"></path>
+                    </svg>`, 
+                    description: 'Very Uncomfortable (high humidity + heat)',
+                    risk: 'High'
+                },
+            };
+
+            // Extract probabilities for the target month from monthly data
+            const targetMonth = query_info.target_date.month.toString();
+            console.log('Extracting probabilities for month:', targetMonth);
+            
+            let probabilitiesToUse = {};
+            
+            if (monthly_probabilities) {
+                Object.keys(monthly_probabilities).forEach(condition => {
+                    if (monthly_probabilities[condition] && monthly_probabilities[condition][targetMonth] !== undefined) {
+                        probabilitiesToUse[condition] = monthly_probabilities[condition][targetMonth];
+                    } else {
+                        probabilitiesToUse[condition] = 0.0;
+                    }
+                });
+            }
+            
+            console.log('Final probabilities to use:', probabilitiesToUse);
+
+            // Fallback if no probabilities are available
+            if (!probabilitiesToUse || Object.keys(probabilitiesToUse).length === 0) {
+                console.log('No probabilities available, using default values');
+                probabilitiesToUse = {
+                    very_hot: 0.0,
+                    very_cold: 0.0,
+                    very_wet: 0.0,
+                    very_windy: 0.0,
+                    very_uncomfortable: 0.0
+                };
+            }
+
+            const probabilitiesHTML = Object.entries(probabilitiesToUse)
+                .filter(([condition, probability]) => condition !== 'sample_size') // Exclude sample_size from display
+                .map(([condition, probability]) => {
+                    const conditionInfo = conditionData[condition] || { 
+                        color: 'bg-gray-500', 
+                        icon: '❓', 
+                        description: condition.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
+                        risk: 'Unknown'
+                    };
+                    const percentage = typeof probability === 'number' ? probability : 0.0;
+                    const riskColor = conditionInfo.risk === 'High' ? 'text-red-400' : 
+                                    conditionInfo.risk === 'Medium' ? 'text-yellow-400' : 'text-green-400';
+                    
+                    return `
+                        <div class="mb-6 p-6 bg-gray-700 rounded-lg border border-gray-600 hover:border-gray-500 transition duration-300 fade-in-up hover:shadow-lg group">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="flex items-center space-x-4">
+                                    <div class="w-12 h-12 ${conditionInfo.color} rounded-full flex items-center justify-center group-hover:scale-110 transition-transform duration-200">
+                                        ${conditionInfo.icon}
+                                    </div>
+                                    <div>
+                                        <h4 class="text-lg font-semibold text-gray-200 group-hover:text-white transition-colors">${conditionInfo.description}</h4>
+                                        <div class="flex items-center space-x-2">
+                                            <span class="text-sm ${riskColor} font-medium">Risk: ${conditionInfo.risk}</span>
+                                            <div class="w-2 h-2 ${conditionInfo.risk === 'High' ? 'bg-red-500' : conditionInfo.risk === 'Medium' ? 'bg-yellow-500' : 'bg-green-500'} rounded-full animate-pulse"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="text-right">
+                                    <div class="text-3xl font-bold text-gray-100 group-hover:text-white transition-colors">${percentage.toFixed(1)}%</div>
+                                    <div class="text-sm text-gray-400">probability</div>
+                                </div>
+                            </div>
+                            <div class="relative">
+                                <div class="w-full bg-gray-600 rounded-full h-4 mb-3 overflow-hidden">
+                                    <div class="${conditionInfo.color} h-4 rounded-full transition-all duration-1000 ease-out relative" style="width: ${Math.min(percentage, 100)}%">
+                                        <div class="absolute inset-0 bg-white bg-opacity-20 rounded-full animate-pulse"></div>
+                                    </div>
+                                </div>
+                                <div class="flex justify-between text-xs text-gray-400">
+                                    <span>0%</span>
+                                    <span>25%</span>
+                                    <span>50%</span>
+                                    <span>75%</span>
+                                    <span>100%</span>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+            const locationName = query_info.location_name || `${query_info.latitude}, ${query_info.longitude}`;
+            const date = new Date(2000, query_info.target_date.month - 1, query_info.target_date.day).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+
+            dataContainer.innerHTML = `
+                <div class="w-full text-left fade-in-up">
+                    <h2 class="text-2xl font-bold mb-1">Weather Probability for ${locationName}</h2>
+                    <p class="text-md text-gray-400 mb-4">On or around ${date}</p>
+                    
+                    <div class="bg-gray-700 rounded-lg p-4 mb-6">
+                        <p class="text-center italic">${summary_text}</p>
+                    </div>
+
+                    <h3 class="text-xl font-semibold mb-6 text-gray-200">Weather Probabilities for ${query_info.target_date.month_name}</h3>
+                    <div class="bg-gray-700 rounded p-6 border border-gray-600">
+                       ${probabilitiesHTML}
+                    </div>
+                    
+                    <!-- Weather Trends Chart -->
+                    <div class="mt-8">
+                        <h3 class="text-xl font-semibold mb-4 text-gray-200 flex items-center">
+                            <div class="w-6 h-6 bg-green-500 rounded-full mr-3 flex items-center justify-center">
+                                <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                                </svg>
+                            </div>
+                            Monthly Weather Trends
+                        </h3>
+                        <div class="bg-gray-700 rounded p-6 border border-gray-600">
+                            <canvas id="weatherChart" width="400" height="200"></canvas>
+                        </div>
+                    </div>
+
+                </div>
+            `;
+            
+            // Create weather trends chart
+            createWeatherChart(monthly_probabilities);
+        }
+
+        
+        function createWeatherChart(monthlyData) {
+            const ctx = document.getElementById('weatherChart');
+            if (!ctx || !monthlyData) return;
+            
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            const conditions = ['very_hot', 'very_cold', 'very_wet', 'very_windy', 'very_uncomfortable'];
+            const colors = ['#ef4444', '#3b82f6', '#06b6d4', '#10b981', '#eab308'];
+            
+            const datasets = conditions.map((condition, index) => {
+                const data = months.map((_, monthIndex) => {
+                    const monthKey = (monthIndex + 1).toString();
+                    return monthlyData[condition] && monthlyData[condition][monthKey] ? 
+                           monthlyData[condition][monthKey] : 0;
+                });
+                
+                return {
+                    label: condition.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
+                    data: data,
+                    borderColor: colors[index],
+                    backgroundColor: colors[index] + '20',
+                    tension: 0.4,
+                    fill: false
+                };
+            });
+            
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: months,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#d1d5db',
+                                font: {
+                                    family: 'Inter, sans-serif'
+                                }
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: '#374151',
+                            titleColor: '#f9fafb',
+                            bodyColor: '#d1d5db',
+                            borderColor: '#4b5563',
+                            borderWidth: 1
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                color: '#4b5563'
+                            },
+                            ticks: {
+                                color: '#9ca3af'
+                            }
+                        },
+                        y: {
+                            grid: {
+                                color: '#4b5563'
+                            },
+                            ticks: {
+                                color: '#9ca3af',
+                                callback: function(value) {
+                                    return value + '%';
+                                }
+                            }
+                        }
+                    },
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    }
+                }
+            });
+        }
+
+        // Form validation functions
+        function validateForm() {
+            const latitudeField = document.getElementById('latitude');
+            const longitudeField = document.getElementById('longitude');
+            const monthField = document.getElementById('month');
+            const dayField = document.getElementById('day');
+            
+            const latitude = latitudeField.value.trim();
+            const longitude = longitudeField.value.trim();
+            const month = monthField.value.trim();
+            const day = dayField.value.trim();
+            
+            const errors = [];
+            
+            // Clear previous error states
+            clearErrorStates();
+            
+            // Check required fields
+            if (!latitude) {
+                errors.push('Please select a location on the map or search for a city');
+                addErrorState(latitudeField);
+            }
+            
+            if (!longitude) {
+                errors.push('Please select a location on the map or search for a city');
+                addErrorState(longitudeField);
+            }
+            
+            if (!month) {
+                errors.push('Please enter a month (1-12)');
+                addErrorState(monthField);
+            } else if (month < 1 || month > 12) {
+                errors.push('Month must be between 1 and 12');
+                addErrorState(monthField);
+            }
+            
+            if (!day) {
+                errors.push('Please enter a day (1-31)');
+                addErrorState(dayField);
+            } else if (day < 1 || day > 31) {
+                errors.push('Day must be between 1 and 31');
+                addErrorState(dayField);
+            }
+            
+            // Check for valid coordinates
+            if (latitude && (isNaN(latitude) || latitude < -90 || latitude > 90)) {
+                errors.push('Latitude must be a number between -90 and 90');
+                addErrorState(latitudeField);
+            }
+            
+            if (longitude && (isNaN(longitude) || longitude < -180 || longitude > 180)) {
+                errors.push('Longitude must be a number between -180 and 180');
+                addErrorState(longitudeField);
+            }
+            
+            // Show errors if any
+            if (errors.length > 0) {
+                showErrorMessage(errors.join('. '));
+                return false;
+            }
+            
+            return true;
+        }
+        
+        function addErrorState(field) {
+            field.classList.add('error-field');
+        }
+        
+        function clearErrorStates() {
+            const fields = ['latitude', 'longitude', 'month', 'day'];
+            fields.forEach(fieldId => {
+                const field = document.getElementById(fieldId);
+                field.classList.remove('error-field');
+            });
+        }
+        
+        function showErrorMessage(message) {
+            const errorContainer = document.getElementById('error-message');
+            const errorText = document.getElementById('error-text');
+            
+            errorText.textContent = message;
+            errorContainer.classList.remove('hidden');
+            
+            // Scroll to error message
+            errorContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        
+        function hideErrorMessage() {
+            const errorContainer = document.getElementById('error-message');
+            errorContainer.classList.add('hidden');
+        }
+
+        // Initialize map when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeMap();
+            setupCitySearch();
+            initializeTheme();
+            setupFormValidation();
+            setupPresetButtons();
+            setupMouseInteraction();
+            initializeTodayDate();
+        });
+        
+        // Initialize today's date in the form
+        function initializeTodayDate() {
+            const today = new Date();
+            const currentMonth = today.getMonth() + 1; // getMonth() returns 0-11, we need 1-12
+            const currentDay = today.getDate();
+            
+            // Set the month and day inputs to today's date
+            const monthInput = document.getElementById('month');
+            const dayInput = document.getElementById('day');
+            
+            if (monthInput) {
+                monthInput.value = currentMonth;
+            }
+            
+            if (dayInput) {
+                dayInput.value = currentDay;
+            }
+            
+            // Add visual feedback to show the date was auto-populated
+            if (monthInput && dayInput) {
+                monthInput.classList.add('animate-pulse');
+                dayInput.classList.add('animate-pulse');
+                
+                // Remove the pulse animation after a short delay
+                setTimeout(() => {
+                    monthInput.classList.remove('animate-pulse');
+                    dayInput.classList.remove('animate-pulse');
+                }, 2000);
+            }
+        }
+
+        // Prediction-focused mouse interaction
+        function setupMouseInteraction() {
+            let mouseX = 0;
+            let mouseY = 0;
+            let predictionData = null;
+            
+            document.addEventListener('mousemove', function(e) {
+                mouseX = e.clientX;
+                mouseY = e.clientY;
+                
+                // Create prediction particles occasionally
+                if (Math.random() < 0.08) {
+                    createPredictionParticle(mouseX, mouseY);
+                }
+            });
+            
+            // Create prediction particles on click
+            document.addEventListener('click', function(e) {
+                createPredictionParticle(e.clientX, e.clientY);
+            });
+            
+        }
+        
+        function createPredictionParticle(x, y) {
+            const particle = document.createElement('div');
+            particle.className = 'mouse-particle';
+            particle.style.left = x + 'px';
+            particle.style.top = y + 'px';
+            
+            // Weather prediction themed colors
+            const colors = [
+                'rgba(59, 130, 246, 0.7)',   // Blue for cold
+                'rgba(239, 68, 68, 0.7)',    // Red for hot
+                'rgba(6, 182, 212, 0.7)',    // Cyan for wet
+                'rgba(16, 185, 129, 0.7)',   // Green for windy
+                'rgba(245, 158, 11, 0.7)'    // Yellow for uncomfortable
+            ];
+            particle.style.background = colors[Math.floor(Math.random() * colors.length)];
+            
+            // Add prediction-themed animation
+            particle.style.animation = 'predictionPulse 2s ease-out forwards';
+            
+            document.body.appendChild(particle);
+            
+            // Remove particle after animation
+            setTimeout(() => {
+                if (particle.parentNode) {
+                    particle.parentNode.removeChild(particle);
+                }
+            }, 2000);
+        }
+        
+        
+        function setupFormValidation() {
+            // Clear error states when users interact with fields
+            const fields = ['latitude', 'longitude', 'month', 'day'];
+            fields.forEach(fieldId => {
+                const field = document.getElementById(fieldId);
+                field.addEventListener('input', clearErrorStates);
+                field.addEventListener('change', clearErrorStates);
+            });
+            
+            // Clear error message when form is interacted with
+            const form = document.getElementById('weather-form');
+            form.addEventListener('input', hideErrorMessage);
+            form.addEventListener('change', hideErrorMessage);
+        }
+        
+        function setupPresetButtons() {
+            
+            // Use my location button
+            document.getElementById('use-my-location').addEventListener('click', function() {
+                if (!navigator.geolocation) {
+                    showErrorMessage('Geolocation is not supported by this browser.');
+                    return;
+                }
+                
+                this.innerHTML = `
+                    <div class="spinner w-5 h-5 mr-2"></div>
+                    📍 Getting your location...
+                `;
+                this.disabled = true;
+                
+                navigator.geolocation.getCurrentPosition(
+                    function(position) {
+                        const lat = position.coords.latitude;
+                        const lng = position.coords.longitude;
+                        
+                        // Update inputs
+                        document.getElementById('latitude').value = lat.toFixed(6);
+                        document.getElementById('longitude').value = lng.toFixed(6);
+                        
+                        // Update map
+                        map.setView([lat, lng], 10);
+                        
+                        // Reverse geocode
+                        reverseGeocode(lat, lng);
+                        
+                        // Clear errors
+                        clearErrorStates();
+                        hideErrorMessage();
+                        
+                        // Reset button
+                        document.getElementById('use-my-location').innerHTML = `
+                            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                            </svg>
+                            📍 Use My Current Location
+                        `;
+                        document.getElementById('use-my-location').disabled = false;
+                    },
+                    function(error) {
+                        showErrorMessage('Unable to get your location. Please try selecting a location manually.');
+                        document.getElementById('use-my-location').innerHTML = `
+                            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                            </svg>
+                            📍 Use My Current Location
+                        `;
+                        document.getElementById('use-my-location').disabled = false;
+                    }
+                );
+            });
+        }
+
+        // Theme functionality
+        function initializeTheme() {
+            const themeToggle = document.getElementById('theme-toggle');
+            const sunIcon = document.getElementById('sun-icon');
+            const moonIcon = document.getElementById('moon-icon');
+            const body = document.body;
+            
+            // Load saved theme or default to dark
+            const savedTheme = localStorage.getItem('theme') || 'dark';
+            setTheme(savedTheme);
+            
+            themeToggle.addEventListener('click', function() {
+                const currentTheme = body.classList.contains('light-theme') ? 'light' : 'dark';
+                const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+                setTheme(newTheme);
+                localStorage.setItem('theme', newTheme);
+            });
+            
+            function setTheme(theme) {
+                if (theme === 'light') {
+                    body.classList.add('light-theme');
+                    sunIcon.classList.remove('hidden');
+                    moonIcon.classList.add('hidden');
+                } else {
+                    body.classList.remove('light-theme');
+                    sunIcon.classList.add('hidden');
+                    moonIcon.classList.remove('hidden');
+                }
+            }
+        }
+
+        function initializeMap() {
+            // Initialize map centered on world
+            map = L.map('map').setView([20, 0], 2);
+            
+            // Add tile layer
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+            
+            // Add click event to map
+            map.on('click', function(e) {
+                const lat = e.latlng.lat;
+                const lng = e.latlng.lng;
+                
+                // Update coordinate inputs
+                document.getElementById('latitude').value = lat.toFixed(6);
+                document.getElementById('longitude').value = lng.toFixed(6);
+                
+                // Update map view
+                map.setView([lat, lng], 10);
+                
+                // Reverse geocode to get location name
+                reverseGeocode(lat, lng);
+            });
+        }
+
+        function setupCitySearch() {
+            const citySearch = document.getElementById('city_search');
+            const searchResults = document.getElementById('search_results');
+            
+            citySearch.addEventListener('input', function() {
+                const query = this.value.trim();
+                
+                if (query.length < 2) {
+                    searchResults.style.display = 'none';
+                    return;
+                }
+                
+                // Debounce search
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(() => {
+                    searchCity(query);
+                }, 300);
+            });
+            
+            // Hide results when clicking outside
+            document.addEventListener('click', function(e) {
+                if (!e.target.closest('.search-container')) {
+                    searchResults.style.display = 'none';
+                }
+            });
+        }
+
+        async function searchCity(query) {
+            const searchResults = document.getElementById('search_results');
+            
+            try {
+                // Using Nominatim (OpenStreetMap) geocoding service
+                const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5&addressdetails=1`);
+                const results = await response.json();
+                
+                if (results.length === 0) {
+                    searchResults.innerHTML = '<div class="search-result-item text-gray-400">No results found</div>';
+                } else {
+                    searchResults.innerHTML = results.map(result => {
+                        const displayName = result.display_name.split(',').slice(0, 3).join(', ');
+                        return `<div class="search-result-item" data-lat="${result.lat}" data-lng="${result.lon}" data-name="${displayName}">
+                            <div class="font-medium">${displayName}</div>
+                            <div class="text-sm text-gray-400">${result.lat}, ${result.lon}</div>
+                        </div>`;
+                    }).join('');
+                    
+                    // Add click handlers to results
+                    searchResults.querySelectorAll('.search-result-item').forEach(item => {
+                        item.addEventListener('click', function() {
+                            const lat = parseFloat(this.dataset.lat);
+                            const lng = parseFloat(this.dataset.lng);
+                            const name = this.dataset.name;
+                            
+                            // Update inputs
+                            document.getElementById('latitude').value = lat.toFixed(6);
+                            document.getElementById('longitude').value = lng.toFixed(6);
+                            document.getElementById('location_name').value = name;
+                            
+                            // Update map
+                            map.setView([lat, lng], 10);
+                            
+                            // Hide search results
+                            searchResults.style.display = 'none';
+                            document.getElementById('city_search').value = '';
+                        });
+                    });
+                }
+                
+                searchResults.style.display = 'block';
+            } catch (error) {
+                console.error('Geocoding error:', error);
+                searchResults.innerHTML = '<div class="search-result-item text-red-400">Error searching for location</div>';
+                searchResults.style.display = 'block';
+            }
+        }
+
+        async function reverseGeocode(lat, lng) {
+            try {
+                const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&addressdetails=1`);
+                const result = await response.json();
+                
+                if (result.display_name) {
+                    const locationName = result.display_name.split(',').slice(0, 3).join(', ');
+                    document.getElementById('location_name').value = locationName;
+                }
+            } catch (error) {
+                console.error('Reverse geocoding error:', error);
+            }
+        }
+    </script>
+</body>
+</htm
